@@ -1,0 +1,205 @@
+# DBDE Framework — Asset Bundle configuration
+# Databricks Asset Bundles: https://docs.databricks.com/dev-tools/bundles/index.html
+# Deploy: databricks bundle deploy --target dev|stg|prod
+
+bundle:
+  name: dbde-framework
+  databricks_cli_version: ">=0.204.0"
+
+# ─── Shared workspace configuration ──────────────────────────────────────────
+workspace:
+  root_path: "/Workspace/${workspace.current_user.userName}/dbde-framework"
+
+# ─── Artifacts (Python wheel for framework package) ───────────────────────────
+artifacts:
+  dbde_framework:
+    type: whl
+    path: ./framework
+    build: "pip wheel . --no-deps -w dist/ -q"
+    files:
+      - source: ./framework/dist/*.whl
+
+# ─── Resources defined across all targets ─────────────────────────────────────
+resources:
+
+  # ── DLT Pipeline (streaming mode) ──────────────────────────────────────────
+  pipelines:
+    orders_dlt_pipeline:
+      name: "orders-dlt-pipeline-${bundle.target}"
+      target: "${var.gold_schema}"
+      catalog: "${var.catalog}"
+      development: ${var.is_development}
+      photon: true
+      channel: "CURRENT"
+      edition: "ADVANCED"
+
+      # Pipeline-level Spark config injected into notebooks
+      configuration:
+        pipeline.catalog: "${var.catalog}"
+        pipeline.schema_bronze: "${var.bronze_schema}"
+        pipeline.schema_silver: "${var.silver_schema}"
+        pipeline.schema_gold: "${var.gold_schema}"
+        pipeline.source_path: "${var.orders_source_path}"
+        pipeline.source_format: "json"
+        pipeline.version: "${var.pipeline_version}"
+
+      clusters:
+        - label: default
+          node_type_id: "${var.cluster_node_type}"
+          autoscale:
+            min_workers: 1
+            max_workers: 4
+            mode: ENHANCED
+
+      libraries:
+        - notebook:
+            path: ./databricks/pipelines/orders_dlt.py
+        - whl: ./framework/dist/*.whl
+
+      notifications:
+        - email_recipients:
+            - data-engineering-oncall@company.com
+          alerts:
+            - on-update-failure
+            - on-flow-failure
+
+  # ── Batch Job (notebook-based) ──────────────────────────────────────────────
+  jobs:
+    orders_pipeline_job:
+      name: "orders-pipeline-${bundle.target}"
+      include:
+        - databricks/jobs/orders_pipeline_job.yml
+
+      # Override job parameters per target
+      parameters:
+        - name: env
+          default: "${bundle.target}"
+        - name: catalog
+          default: "${var.catalog}"
+        - name: pipeline_version
+          default: "${var.pipeline_version}"
+
+      # Job libraries: install framework wheel on all clusters
+      job_clusters:
+        - job_cluster_key: medallion_cluster
+          new_cluster:
+            spark_version: "15.4.x-scala2.12"
+            node_type_id: "${var.cluster_node_type}"
+            autoscale:
+              min_workers: "${var.min_workers}"
+              max_workers: "${var.max_workers}"
+            libraries:
+              - whl: ./framework/dist/*.whl
+            spark_conf:
+              spark.databricks.delta.preview.enabled: "true"
+
+# ─── Variables ────────────────────────────────────────────────────────────────
+variables:
+  catalog:
+    description: "Unity Catalog catalog name"
+    default: "main_dev"
+  bronze_schema:
+    description: "Bronze schema name"
+    default: "bronze_sales"
+  silver_schema:
+    description: "Silver schema name"
+    default: "silver_sales"
+  gold_schema:
+    description: "Gold schema name"
+    default: "gold_sales"
+  orders_source_path:
+    description: "Cloud storage path for raw orders"
+    default: "/Volumes/main_dev/raw/orders/"
+  pipeline_version:
+    description: "Semantic version of this pipeline release"
+    default: "1.0.0"
+  cluster_node_type:
+    description: "Databricks node type for job clusters"
+    default: "i3.xlarge"
+  min_workers:
+    description: "Minimum autoscale workers"
+    default: 1
+  max_workers:
+    description: "Maximum autoscale workers"
+    default: 4
+  is_development:
+    description: "DLT development mode (no SLA, cheaper)"
+    default: true
+
+# ─── Targets ──────────────────────────────────────────────────────────────────
+targets:
+
+  # ── Development ─────────────────────────────────────────────────────────────
+  dev:
+    mode: development
+    workspace:
+      host: ${var.DATABRICKS_HOST_DEV}
+
+    variables:
+      catalog: "main_dev"
+      bronze_schema: "bronze_sales_dev"
+      silver_schema: "silver_sales_dev"
+      gold_schema: "gold_sales_dev"
+      orders_source_path: "/Volumes/main_dev/raw/orders/"
+      is_development: true
+      min_workers: 1
+      max_workers: 2
+
+    # DLT dev: disable schedule, use triggered mode
+    resources:
+      pipelines:
+        orders_dlt_pipeline:
+          development: true
+          trigger:
+            manual_trigger: {}
+
+  # ── Staging ──────────────────────────────────────────────────────────────────
+  stg:
+    workspace:
+      host: ${var.DATABRICKS_HOST_STG}
+
+    variables:
+      catalog: "main_stg"
+      bronze_schema: "bronze_sales"
+      silver_schema: "silver_sales"
+      gold_schema: "gold_sales"
+      orders_source_path: "/Volumes/main_stg/raw/orders/"
+      is_development: false
+      min_workers: 2
+      max_workers: 4
+
+    resources:
+      jobs:
+        orders_pipeline_job:
+          schedule:
+            quartz_cron_expression: "0 0 6 * * ?"   # 06:00 UTC (off-peak, validate before prod)
+            pause_status: UNPAUSED
+
+  # ── Production ───────────────────────────────────────────────────────────────
+  prod:
+    workspace:
+      host: ${var.DATABRICKS_HOST_PROD}
+
+    variables:
+      catalog: "main_prod"
+      bronze_schema: "bronze_sales"
+      silver_schema: "silver_sales"
+      gold_schema: "gold_sales"
+      orders_source_path: "/Volumes/main_prod/raw/orders/"
+      is_development: false
+      cluster_node_type: "i3.2xlarge"
+      min_workers: 4
+      max_workers: 16
+      pipeline_version: "1.0.0"
+
+    resources:
+      jobs:
+        orders_pipeline_job:
+          schedule:
+            quartz_cron_expression: "0 0 4 * * ?"   # 04:00 UTC daily
+            pause_status: UNPAUSED
+          # Tighter SLA in prod
+          email_notifications:
+            on_failure:
+              - data-engineering-oncall@company.com
+              - data-leads@company.com

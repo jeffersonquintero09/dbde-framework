@@ -1,0 +1,43 @@
+# DBDE Framework — OpenCode Configuration
+# https://opencode.ai/docs/config
+
+$schema = "https://opencode.ai/config.schema.json"
+
+[instructions]
+# Read AGENTS.md before any task
+system = """
+You are working on the DBDE Framework — Databricks Data Engineering Framework.
+MANDATORY: Read AGENTS.md and openspec/specs/system.md before implementing anything.
+Follow Spec-Driven Development (SDD) workflow for all changes.
+"""
+
+[keybinds]
+  [keybinds.propose]
+  description = "Start SDD proposal for new feature"
+  prompt = "/sdd:propose"
+
+  [keybinds.spec]
+  description = "Create formal spec from approved proposal"
+  prompt = "/sdd:spec"
+
+  [keybinds.reflect]
+  description = "Run reflection harness on current batch (different LLM)"
+  prompt = "/sdd:reflect"
+
+  [keybinds.implement]
+  description = "Implement approved design"
+  prompt = "/sdd:implement"
+
+  [keybinds.test]
+  description = "Generate tests for feature"
+  prompt = "/sdd:test"
+
+[models]
+  # Route by task complexity
+  propose = "claude-3-5-haiku"      # Fast for proposals
+  spec = "claude-sonnet-4-5"        # Medium for specs
+  design = "claude-sonnet-4-5"      # Medium for designs
+  implement = "claude-opus-4-5"     # Powerful for implementation
+  test = "claude-sonnet-4-5"        # Medium for tests
+  review = "claude-opus-4-5"        # Thorough for reviews
+  reflector = "different-from-primary"  # DIFFERENT LLM for cross-model reflection

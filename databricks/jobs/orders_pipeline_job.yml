@@ -1,0 +1,138 @@
+# DBDE Framework — Databricks Job: orders_pipeline_job.yml
+# Multi-task job: Ingest → Transform → Validate → Publish
+# Deployed via Asset Bundle (databricks.yml)
+# Reference: https://docs.databricks.com/workflows/jobs/jobs-api-updates.html
+
+name: orders-pipeline
+
+# ─── Job-level configuration ──────────────────────────────────────────────────
+tags:
+  domain: sales
+  feature: orders
+  layer: medallion
+  owner: data-engineering
+  framework: dbde
+
+# Maximum concurrent runs
+max_concurrent_runs: 1
+
+# ─── Email notifications ──────────────────────────────────────────────────────
+email_notifications:
+  on_failure:
+    - data-engineering-oncall@company.com
+  on_success: []
+  no_alert_for_skipped_runs: true
+
+# ─── Schedule ─────────────────────────────────────────────────────────────────
+schedule:
+  quartz_cron_expression: "0 0 4 * * ?"   # 04:00 UTC daily
+  timezone_id: "UTC"
+  pause_status: UNPAUSED
+
+# ─── Shared cluster configuration ─────────────────────────────────────────────
+job_clusters:
+  - job_cluster_key: medallion_cluster
+    new_cluster:
+      spark_version: "15.4.x-scala2.12"
+      node_type_id: "i3.xlarge"
+      num_workers: 2
+      autoscale:
+        min_workers: 1
+        max_workers: 4
+      spark_conf:
+        spark.databricks.delta.preview.enabled: "true"
+        spark.databricks.delta.retentionDurationCheck.enabled: "false"
+      data_security_mode: "SINGLE_USER"
+      runtime_engine: "PHOTON"
+
+# ─── Job parameters (overridable at run time) ─────────────────────────────────
+parameters:
+  - name: env
+    default: dev
+  - name: catalog
+    default: ""
+  - name: pipeline_version
+    default: "1.0.0"
+
+# ─── Tasks ────────────────────────────────────────────────────────────────────
+tasks:
+
+  # ── Task 1: Bronze Ingestion ─────────────────────────────────────────────
+  - task_key: ingest_bronze
+    description: "Ingest raw orders from cloud storage into Bronze layer via Auto Loader"
+    job_cluster_key: medallion_cluster
+    notebook_task:
+      notebook_path: "/Workspace/dbde-framework/databricks/notebooks/01_ingest"
+      source: WORKSPACE
+      base_parameters:
+        env: "{{env}}"
+        catalog: "{{catalog}}"
+        schema: "bronze_sales"
+        target_table: "orders_raw"
+        source_format: "json"
+        source_path: "/Volumes/{{catalog}}/raw/orders/"
+        pipeline_version: "{{pipeline_version}}"
+    timeout_seconds: 1800   # 30 min
+    max_retries: 2
+    min_retry_interval_millis: 300000   # 5 min between retries
+
+  # ── Task 2: Silver Transform ─────────────────────────────────────────────
+  - task_key: transform_silver
+    description: "Clean, conform, and upsert orders into Silver layer"
+    depends_on:
+      - task_key: ingest_bronze
+    job_cluster_key: medallion_cluster
+    notebook_task:
+      notebook_path: "/Workspace/dbde-framework/databricks/notebooks/02_transform"
+      source: WORKSPACE
+      base_parameters:
+        env: "{{env}}"
+        catalog: "{{catalog}}"
+        bronze_schema: "bronze_sales"
+        silver_schema: "silver_sales"
+        source_table: "orders_raw"
+        target_table: "orders"
+        merge_keys: "order_id"
+        pipeline_version: "{{pipeline_version}}"
+    timeout_seconds: 1800
+    max_retries: 1
+    min_retry_interval_millis: 180000
+
+  # ── Task 3: Validation ───────────────────────────────────────────────────
+  - task_key: validate
+    description: "Cross-layer quality validation: row counts, freshness, expectations"
+    depends_on:
+      - task_key: transform_silver
+    job_cluster_key: medallion_cluster
+    notebook_task:
+      notebook_path: "/Workspace/dbde-framework/databricks/notebooks/03_validate"
+      source: WORKSPACE
+      base_parameters:
+        env: "{{env}}"
+        catalog: "{{catalog}}"
+        domain: "sales"
+        feature: "orders"
+        fail_on_error: "true"
+    timeout_seconds: 600
+    max_retries: 0
+
+  # ── Task 4: Gold Publish ─────────────────────────────────────────────────
+  - task_key: publish_gold
+    description: "Aggregate Silver orders into Gold daily_revenue and CLV tables"
+    depends_on:
+      - task_key: validate
+    job_cluster_key: medallion_cluster
+    notebook_task:
+      notebook_path: "/Workspace/dbde-framework/databricks/notebooks/04_publish"
+      source: WORKSPACE
+      base_parameters:
+        env: "{{env}}"
+        catalog: "{{catalog}}"
+        silver_schema: "silver_sales"
+        gold_schema: "gold_sales"
+        source_table: "orders"
+        target_table: "daily_revenue"
+        pipeline_version: "{{pipeline_version}}"
+    timeout_seconds: 1200
+    max_retries: 1
+    min_retry_interval_millis: 120000

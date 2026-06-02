@@ -1,0 +1,44 @@
+# OpenCode configuration for Codex
+# https://platform.openai.com/docs/codex
+
+[agent]
+name = "DBDE Framework Codex Agent"
+instructions_file = "AGENTS.md"
+
+[rules]
+# Core restrictions — enforced for all generated code
+no_hardcoded_credentials = true
+require_type_hints = true
+max_function_length = 50
+require_docstrings_on_public = true
+
+[context]
+# Files always included in context
+always_include = [
+  "AGENTS.md",
+  "openspec/specs/system.md",
+  "framework/src/__init__.py",
+]
+
+[commands]
+  [commands.propose]
+  description = "Create SDD proposal"
+  instruction = "Read AGENTS.md section 'SDD Workflow'. Create a proposal.md in openspec/changes/YYYYMMDD-<name>/proposal.md"
+
+  [commands.reflect]
+  description = "Run reflection harness on current batch"
+  instruction = "Load skills/sdd-reflection/SKILL.md. Review the current batch artifact against explore-brief.md and frozen artifacts. Report: 🔴 Blocker | 🟡 Should Fix | 💡 Suggestion. Append to review-log.md."
+
+  [commands.implement]
+  description = "Implement feature from spec"
+  instruction = "Read the design.md for this change. Use framework.src.* imports. Never implement without reading the spec first."
+
+  [commands.test]
+  description = "Generate unit tests"
+  instruction = "Generate pytest unit tests in framework/tests/. Tests must run with local PySpark (no Databricks required)."
+
+[quality]
+# Required checks before marking task done
+require_tests = true
+require_type_hints = true
+require_audit_columns = true    # _ingested_at or _processed_at on all new tables

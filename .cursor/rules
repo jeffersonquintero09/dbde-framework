@@ -1,0 +1,49 @@
+# DBDE Framework — Cursor Rules
+# Applies to all files in this workspace when using Cursor IDE
+
+## Project Identity
+You are working on the DBDE Framework — a Databricks Data Engineering Framework
+built on Spec-Driven Development (OpenSpec) and Harness Engineering principles.
+
+## Read First
+Before any implementation, read:
+- AGENTS.md — universal rules for all agents (MANDATORY)
+- openspec/specs/system.md — living system specification
+
+## Core Rules (enforced for all code)
+1. Never implement without a spec: create a proposal/spec first (`/sdd:propose`)
+2. Medallion layers: Bronze (raw) → Silver (clean) → Gold (aggregated) — never skip
+3. Three-level table names always: `catalog.schema.table`
+4. No hardcoded credentials — use `dbutils.secrets` or environment variables
+5. Every table must have audit columns (`_ingested_at`/`_processed_at`, `_pipeline_version`)
+6. Run quality checks before declaring any layer complete
+7. Follow naming: `<catalog>.bronze_<domain>.<entity>_raw`, etc.
+
+## SDD Workflow with Reflection Harness
+
+### Batched Creation (CRITICAL — never create all artifacts at once)
+When user says "implement X", first create artifacts in THIS strict order, reviewing each:
+
+```
+1. proposal.md → @sdd-reflector review → fix 🔴 → FREEZE
+2. design.md   → @sdd-reflector review (vs frozen proposal) → fix 🔴 → FREEZE
+3. specs/*.md  → @sdd-reflector review (vs frozen proposal+design) → fix 🔴 → FREEZE
+4. tasks.md    → @sdd-reflector review (vs all frozen) → fix 🔴 → DONE
+```
+
+### Reflection Rules
+- MAX_ROUNDS = 5 per batch — escalate to human if still failing
+- Single-round pass: if no 🔴 Outstanding → freeze immediately
+- Frozen = immutable for decision-level content (declarative additions OK)
+- @sdd-reflector uses a DIFFERENT LLM — effective cross-model review
+- After exploration: create `explore-brief.md`
+- After each reflect round: append to `review-log.md`
+
+## Skills available
+- `skills/data-engineering.md` — Medallion patterns and Auto Loader
+- `skills/data-quality.md` — Quality checks and thresholds
+- `skills/spark-optimization.md` — Performance patterns
+- `skills/databricks-patterns.md` — Platform-specific config
+- `skills/medallion-architecture.md` — Design decisions
+- `skills/sdd-workflow/SKILL.md` — Full SDD workflow with reflection
+- `skills/sdd-reflection/SKILL.md` — Reflection harness methodology

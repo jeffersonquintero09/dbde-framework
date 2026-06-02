@@ -1,0 +1,169 @@
+name: Deploy — DBDE Framework
+
+on:
+  push:
+    branches: [main]       # Auto-deploy to dev on main push
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Deploy target"
+        required: true
+        type: choice
+        options: [dev, stg, prod]
+        default: dev
+      pipeline_version:
+        description: "Pipeline version (semver)"
+        required: true
+        default: "1.0.0"
+
+env:
+  PYTHON_VERSION: "3.11"
+
+jobs:
+
+  # ─── Determine target ────────────────────────────────────────────────────────
+  set-target:
+    name: Set deployment target
+    runs-on: ubuntu-latest
+    outputs:
+      target: ${{ steps.target.outputs.target }}
+      version: ${{ steps.target.outputs.version }}
+    steps:
+      - id: target
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            echo "target=dev" >> $GITHUB_OUTPUT
+            echo "version=dev-${{ github.sha }}" >> $GITHUB_OUTPUT
+          else
+            echo "target=${{ github.event.inputs.target }}" >> $GITHUB_OUTPUT
+            echo "version=${{ github.event.inputs.pipeline_version }}" >> $GITHUB_OUTPUT
+          fi
+
+  # ─── Build framework wheel ───────────────────────────────────────────────────
+  build:
+    name: Build framework wheel
+    runs-on: ubuntu-latest
+    needs: set-target
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Build wheel
+        run: |
+          cd framework
+          pip install build
+          python -m build --wheel --no-isolation
+
+      - name: Upload wheel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbde-framework-wheel
+          path: framework/dist/*.whl
+          retention-days: 7
+
+  # ─── Deploy to dev ───────────────────────────────────────────────────────────
+  deploy-dev:
+    name: Deploy → dev
+    runs-on: ubuntu-latest
+    needs: [set-target, build]
+    if: needs.set-target.outputs.target == 'dev' || github.event_name == 'push'
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download wheel
+        uses: actions/download-artifact@v4
+        with:
+          name: dbde-framework-wheel
+          path: framework/dist/
+
+      - name: Install Databricks CLI
+        run: curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+
+      - name: Deploy bundle to dev
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST_DEV }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN_DEV }}
+        run: |
+          cd databricks/bundles
+          databricks bundle deploy --target dev \
+            --var pipeline_version=${{ needs.set-target.outputs.version }}
+
+      - name: Run smoke test (trigger job)
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST_DEV }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN_DEV }}
+        run: |
+          cd databricks/bundles
+          databricks bundle run --target dev orders_pipeline_job \
+            --python-named-params env=dev
+
+  # ─── Deploy to staging ───────────────────────────────────────────────────────
+  deploy-stg:
+    name: Deploy → stg
+    runs-on: ubuntu-latest
+    needs: [set-target, deploy-dev]
+    if: needs.set-target.outputs.target == 'stg'
+    environment: stg   # Requires manual approval in GitHub Environments
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download wheel
+        uses: actions/download-artifact@v4
+        with:
+          name: dbde-framework-wheel
+          path: framework/dist/
+
+      - name: Install Databricks CLI
+        run: curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+
+      - name: Deploy bundle to stg
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST_STG }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN_STG }}
+        run: |
+          cd databricks/bundles
+          databricks bundle deploy --target stg \
+            --var pipeline_version=${{ needs.set-target.outputs.version }}
+
+  # ─── Deploy to production ─────────────────────────────────────────────────────
+  deploy-prod:
+    name: Deploy → prod
+    runs-on: ubuntu-latest
+    needs: [set-target, deploy-stg]
+    if: needs.set-target.outputs.target == 'prod'
+    environment: prod   # Requires manual approval + environment protection rules
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download wheel
+        uses: actions/download-artifact@v4
+        with:
+          name: dbde-framework-wheel
+          path: framework/dist/
+
+      - name: Install Databricks CLI
+        run: curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+
+      - name: Deploy bundle to prod
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST_PROD }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN_PROD }}
+        run: |
+          cd databricks/bundles
+          databricks bundle deploy --target prod \
+            --var pipeline_version=${{ github.event.inputs.pipeline_version }}
+
+      - name: Tag release
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.git.createRef({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: `refs/tags/v${{ github.event.inputs.pipeline_version }}`,
+              sha: context.sha
+            })
