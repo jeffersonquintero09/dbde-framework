@@ -190,3 +190,120 @@ class _NoOpRunLogger:
     @property
     def run_id(self) -> str:
         return "no-mlflow-run"
+
+
+# ── Agent Run-Log for Cross-Session Traceability ──────────────────────────────
+
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+class RunLogger:
+    """
+    Append-only logger for agent execution traceability.
+
+    Each agent execution appends a structured entry to
+    openspec/changes/<change-id>/run-log.md for cross-session audit.
+
+    Usage:
+        logger = RunLogger("openspec/changes/20260602-orders-bronze")
+        run = logger.start_run(
+            agent="Claude Code", model="claude-opus-4-5", ide="VS Code",
+            phase="sdd-propose", commands=["/sdd:propose orders-bronze"],
+        )
+        run.log_file_created("openspec/changes/20260602-orders-bronze/proposal.md")
+        run.log_decision("Scope limited to Bronze only")
+        run.complete("success")
+    """
+
+    def __init__(self, change_path: str | Path):
+        self.change_path = Path(change_path)
+        self.change_path.mkdir(parents=True, exist_ok=True)
+        self._log_path = self.change_path / "run-log.md"
+        self._run_count = self._count_runs()
+
+    def _count_runs(self) -> int:
+        if not self._log_path.exists():
+            return 0
+        content = self._log_path.read_text(encoding="utf-8")
+        return content.count("## Run #")
+
+    def start_run(
+        self,
+        agent: str,
+        model: str,
+        ide: str,
+        phase: str,
+        commands: list[str] | None = None,
+    ) -> "_AgentRun":
+        self._run_count += 1
+        return _AgentRun(
+            log_path=self._log_path,
+            run_number=self._run_count,
+            agent=agent,
+            model=model,
+            ide=ide,
+            phase=phase,
+            commands=commands or [],
+        )
+
+
+class _AgentRun:
+    """A single agent execution run. Appends to run-log.md on complete()."""
+
+    def __init__(
+        self, log_path: Path, run_number: int, agent: str, model: str,
+        ide: str, phase: str, commands: list[str],
+    ):
+        self._log_path = log_path
+        self._run_number = run_number
+        self._agent = agent
+        self._model = model
+        self._ide = ide
+        self._phase = phase
+        self._commands = commands
+        self._files_created: list[str] = []
+        self._files_modified: list[str] = []
+        self._files_deleted: list[str] = []
+        self._decisions: list[str] = []
+        self._tool_calls: list[str] = []
+        self._timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+    def log_file_created(self, path: str) -> None:
+        self._files_created.append(path)
+
+    def log_file_modified(self, path: str) -> None:
+        self._files_modified.append(path)
+
+    def log_file_deleted(self, path: str) -> None:
+        self._files_deleted.append(path)
+
+    def log_decision(self, decision: str) -> None:
+        self._decisions.append(decision)
+
+    def log_tool_call(self, tool: str, detail: str = "") -> None:
+        entry = f"{tool}" if not detail else f"{tool} ({detail})"
+        self._tool_calls.append(entry)
+
+    def complete(self, status: str = "success", error: str = "") -> None:
+        status_icon = {"success": "✅", "failed": "❌", "partial": "⚠️"}.get(status, "❓")
+
+        entry = f"""
+## Run #{self._run_number} — {self._timestamp}
+
+| Field | Value |
+|---|---|
+| **Agent** | {self._agent} ({self._model}) |
+| **IDE** | {self._ide} |
+| **Phase** | {self._phase} |
+| **Commands used** | {", ".join(self._commands) if self._commands else "—"} |
+| **Tools called** | {", ".join(self._tool_calls) if self._tool_calls else "—"} |
+| **Files created** | {", ".join(self._files_created) if self._files_created else "—"} |
+| **Files modified** | {", ".join(self._files_modified) if self._files_modified else "—"} |
+| **Files deleted** | {", ".join(self._files_deleted) if self._files_deleted else "—"} |
+| **Decisions made** | {"; ".join(self._decisions) if self._decisions else "—"} |
+| **Result** | {status_icon} {status}{f" — {error}" if error else ""} |
+"""
+
+        with open(self._log_path, "a", encoding="utf-8") as f:
+            f.write(entry)

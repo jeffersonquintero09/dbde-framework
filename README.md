@@ -154,6 +154,42 @@ Explore → explore-brief → Propose → 🔍 Reflect → Specs → 🔍 Reflec
 
 ---
 
+## 🛠 CLI — `dbde` (Herramienta de línea de comandos)
+
+El framework incluye una CLI para gestionar el ciclo de vida completo del proyecto. **Instalación en un comando:**
+
+```bash
+cd cli && pip install -e .
+dbde --help
+```
+
+### Comandos principales
+
+| Comando | Propósito |
+|---|---|
+| `dbde init` | Wizard interactivo de configuración (workspace, UC, agentes, skills, reflection) |
+| `dbde skills install` | Instala skills AI Dev Kit + DBDE para todos los agentes detectados |
+| `dbde skills list` | Lista skills disponibles por fuente y agente |
+| `dbde doctor` | Valida el setup completo (config, skills, agentes, OpenSpec, bundle) |
+| `dbde sdd propose <name>` | Crea una propuesta SDD sin necesitar slash command |
+| `dbde sdd status` | Estado de los changes activos |
+| `dbde deploy dev` | Deploy a dev (`databricks bundle deploy -t dev`) |
+| `dbde deploy staging` | Deploy a staging |
+| `dbde deploy prod` | Deploy a prod (requiere confirmación) |
+
+### `.dbde.yaml` — Configuración central del proyecto
+
+Generado por `dbde init`, versionado en git. Define:
+
+- Databricks workspace + Unity Catalog por ambiente
+- Agentes detectados y configurados
+- Versiones de skills (AI Dev Kit + DBDE)
+- Reflection Harness (modelo, max rounds)
+- Quality gates (bronze/silver/gold thresholds)
+- Estrategia de deployment (dev/stg/prod)
+
+---
+
 ## Inicio rápido
 
 ### 1. Prerequisitos

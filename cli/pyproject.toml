@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dbde-cli"
+version = "1.0.0"
+description = "DBDE Framework CLI — initialize, configure, and manage DBDE projects"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [{name = "DBDE Framework Team"}]
+dependencies = [
+    "click>=8.1",
+    "rich>=13.0",
+    "pydantic>=2.0",
+    "pyyaml>=6.0",
+    "gitpython>=3.1",
+    "questionary>=2.0",
+]
+
+[project.scripts]
+dbde = "dbde_cli.main:cli"
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-cov", "ruff", "black"]
+
+[tool.setuptools.packages.find]
+where = ["cli"]

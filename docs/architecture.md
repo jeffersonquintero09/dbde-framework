@@ -289,3 +289,40 @@ Storage Credential → External Location → External Table or Volume → Auto L
 | ADR-003 | Asset Bundles for deployment | Databricks-native, CI/CD friendly |
 | ADR-004 | Reflection Harness in SDD | Cross-model review catches spec defects before code |
 | ADR-005 | Framework separated from features | Versionable, testable, reusable — no circular deps |
+
+---
+
+## 12. CLI & Developer Experience
+
+### `dbde` CLI (Python, click + rich)
+
+Instalable como `pip install dbde-cli`. El heart del framework como **herramienta**, no solo template.
+
+```
+dbde
+├── init          → Wizard de configuración
+├── skills        → Install/update/list (AI Dev Kit + DBDE)
+├── doctor        → Validación de salud del proyecto
+├── sdd           → Propose, status, archive
+└── deploy        → dev, staging, prod
+```
+
+### `.dbde.yaml` — Project Configuration
+
+Schema validado con pydantic. Generado por `dbde init`, versionado en git. Unifica:
+- Databricks workspace + Unity Catalog
+- Agentes detectados + skills versions
+- Reflection Harness config
+- Quality gates thresholds
+- Deployment strategy
+
+### Skill Cross-Reference Registry
+
+`skills/SKILL-REGISTRY.md` mapea cada DBDE skill (QUÉ + POR QUÉ) a su skill AI Dev Kit equivalente (CÓMO usar la API). Dos capas orquestadas:
+
+```
+DBDE Skills (architecture) → AI Dev Kit Skills (syntax)
+medallion-architecture.md  → databricks-spark-declarative-pipelines
+data-quality.md            → databricks-mlflow-evaluation
+databricks-patterns.md     → databricks-bundles + databricks-jobs
+```
