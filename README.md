@@ -218,26 +218,34 @@ Indica al agente: `/sdd:propose "ingesta de datos desde S3 a bronze layer"`
 
 ---
 
-## 📘 Guía completa de implementación
+## Documentacion completa
 
-Para instrucciones detalladas paso a paso — incluyendo cómo empezar desde cero, conectar a proyectos existentes, configurar data lakes (S3/ADLS/GCS), y gestionar jobs y tareas — consulta:
-
-> **[docs/IMPLEMENTATION-GUIDE.md](docs/IMPLEMENTATION-GUIDE.md)**
-
-Esta guía incorpora las mejores prácticas de:
-
-| Fuente | Referencia |
+| Documento | Contenido |
 |---|---|
-| **Databricks AI Dev Kit** | [databricks-solutions/ai-dev-kit](https://github.com/databricks-solutions/ai-dev-kit) — SDP, MCP tools, UC storage, Agent Bricks, skill evaluation |
-| **Gentleman AI** | [Gentleman-Programming/gentle-ai](https://github.com/Gentleman-Programming/gentle-ai) — SDD workflow 10-fases, Engram memory, multi-agent orchestration, result contracts |
-| **Databricks Docs** | Unity Catalog, Delta Live Tables, Auto Loader, Asset Bundles |
+| **[docs/IMPLEMENTATION-GUIDE.md](docs/IMPLEMENTATION-GUIDE.md)** | Guia paso a paso: proyecto nuevo, existente, data lakes, jobs, SDD |
+| **[docs/architecture.md](docs/architecture.md)** | Arquitectura 9-capas, diagramas Mermaid, decisiones de diseno (ADRs) |
+| **[docs/engram-memory.md](docs/engram-memory.md)** | Integracion con Engram Memory (Gentle AI) -- persistencia cross-session |
+| **[docs/mcp-server-workflow.md](docs/mcp-server-workflow.md)** | MCP Server: herramientas y flujo de trabajo para agentes |
+| **[docs/observability.md](docs/observability.md)** | Observabilidad integrada: MLflow, UC lineage, quality monitors, alertas |
+| **[docs/runbooks/](docs/runbooks/)** | Runbooks: pipeline failure, data quality, promotion, traceability, system spec |
 
-### 5. Instalar Databricks AI Dev Kit (recomendado)
+### Armonia DBDE <-> AI Dev Kit
 
-```powershell
-# Windows
-irm https://raw.githubusercontent.com/databricks-solutions/ai-dev-kit/main/install.ps1 | iex
+El DBDE Framework **no reemplaza el AI Dev Kit -- lo orquesta**. Dos capas complementarias:
+
 ```
+DBDE Skills (QUE + POR QUE)   ->  AI Dev Kit Skills (COMO - API)
+skills/medallion-architecture  ->  databricks-spark-declarative-pipelines
+skills/data-quality.md         ->  databricks-mlflow-evaluation
+skills/databricks-patterns.md  ->  databricks-bundles + databricks-jobs
+skills/bi-development.md       ->  databricks-genie
+```
+
+Registry completo en: [`skills/SKILL-REGISTRY.md`](skills/SKILL-REGISTRY.md)
+
+### Armonia DBDE <-> Engram Memory (Gentle AI)
+
+El modo `hybrid` en `.dbde.yaml` persiste artefactos SDD en **filesystem + Engram memory** simultaneamente. Ver [`docs/engram-memory.md`](docs/engram-memory.md).
 
 ---
 

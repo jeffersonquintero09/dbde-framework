@@ -7,12 +7,25 @@ Se aplica a: Claude Code, OpenCode, Kilo Code, Gemini CLI, Cursor, VS Code Copil
 
 ### CRITICAL: Skill Loading (read this first)
 
-**Before invoking ANY SDD phase or /sdd command, you MUST load TWO skills:**
+**Before invoking ANY SDD phase or /sdd command, you MUST load these skills:**
 
 1. Load `skills/sdd-workflow/SKILL.md` — the mandatory workflow framework  
 2. Load `skills/sdd-reflection/SKILL.md` — the reflection harness
 
-Failure to load both will result in missing critical workflow context and skipped reflection reviews.
+For API-specific syntax, also load the corresponding AI Dev Kit skill:
+3. Load `.claude/skills/databricks-spark-declarative-pipelines/SKILL.md` — for DLT/SDP syntax
+4. Load `.claude/skills/databricks-bundles/SKILL.md` — for deployment configuration
+5. Load `.claude/skills/databricks-unity-catalog/` — for UC operations
+
+See [`skills/SKILL-REGISTRY.md`](skills/SKILL-REGISTRY.md) for the complete cross-reference between DBDE skills (WHAT/WHY) and AI Dev Kit skills (HOW/syntax).
+
+For cross-session persistence with Engram Memory (Gentle AI):
+6. Load `docs/engram-memory.md` — for hybrid persistence mode
+
+For Databricks infrastructure operations:
+7. Load `docs/mcp-server-workflow.md` — for MCP tools (catalog, jobs, quality, pipelines)
+
+Failure to load the workflow + reflection skills will result in missing critical workflow context and skipped reflection reviews.
 
 ---
 

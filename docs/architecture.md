@@ -1,6 +1,6 @@
 # DBDE Framework — Architecture
 
-> **Versión**: 2.2.0 | **Fecha**: 2026-06-02 | **Estado**: Active
+> **Versión**: 2.3.0 | **Fecha**: 2026-06-02 | **Estado**: Active
 
 ---
 
@@ -82,19 +82,19 @@ Spec-Driven Development with Reflection Harness. Artifacts: proposal, specs, des
 **Separa explícitamente el contrato de datos como artefacto independiente.** Cada tabla tiene un contrato versionado declarando schema, quality rules, PII classification y SLA. Plantilla en [`docs/data_contracts/template.md`](data_contracts/template.md).
 
 ### 2.4 Harness Layer
-Framework runtime reusable (`framework/src/`). **Estrictamente separado** del código de feature. Versionado como Python wheel. Ver [ADR-005](decisions/ADR-005-framework-separation.md).
+Framework runtime reusable (`framework/src/`). **Estrictamente separado** del código de feature. Versionado como Python wheel. Ver [ADR-005](docs/decisions/ADR-005-framework-separation.md).
 
 ### 2.5 Medallion Layer
 Bronze (append-only, Auto Loader) → Silver (MERGE on PK, DLT expectations) → Gold (aggregations, Genie Space).
 
 ### 2.6 Orchestration + Promotion Layer ⬅ UPDATED
-**Promoción explícita por ambientes**: dev (feature/*) → stg (main) → prod (tags). Cada ambiente con su propio catalog, cluster sizing y gates de promoción. Ver [`environment-promotion.md`](runbooks/environment-promotion.md).
+**Promoción explícita por ambientes**: dev (feature/*) → stg (main) → prod (tags). Cada ambiente con su propio catalog, cluster sizing y gates de promoción. Ver [`environment-promotion.md`](docs/runbooks/environment-promotion.md).
 
 ### 2.7 Agent Traceability Layer ⬅ NEW
-**Cada ejecución del agente deja evidencia** en `run-log.md`: agente, modelo, comandos usados, decisiones tomadas, archivos modificados, resultado. Append-only audit trail. Ver [`agent-traceability.md`](runbooks/agent-traceability.md).
+**Cada ejecución del agente deja evidencia** en `run-log.md`: agente, modelo, comandos usados, decisiones tomadas, archivos modificados, resultado. Append-only audit trail. Ver [`agent-traceability.md`](docs/runbooks/agent-traceability.md).
 
 ### 2.8 Observability Layer ⬅ UPDATED
-**Observabilidad integrada desde el inicio**, no como agregado posterior. Métricas estandarizadas en cada pipeline run. MLflow + UC Lineage + Quality Monitors + SQL Alerts. Ver [`observability.md`](observability.md).
+**Observabilidad integrada desde el inicio**, no como agregado posterior. Métricas estandarizadas en cada pipeline run. MLflow + UC Lineage + Quality Monitors + SQL Alerts. Ver [`observability.md`](docs/observability.md).
 
 ---
 
@@ -197,7 +197,7 @@ flowchart LR
 | Freshness | — | ≤ SLA threshold |
 | Approval | PR reviewer | Data Lead (GitHub Environment) |
 
-See [`docs/runbooks/environment-promotion.md`](runbooks/environment-promotion.md).
+See [`docs/runbooks/environment-promotion.md`](docs/runbooks/environment-promotion.md).
 
 ---
 
@@ -212,7 +212,7 @@ See [`docs/runbooks/environment-promotion.md`](runbooks/environment-promotion.md
 | **Dashboards** | AI/BI Dashboards | Pipeline Health, Data Quality, Freshness, Cost |
 | **Incident Routing** | PagerDuty / Slack / Email | Pipeline failure, quality degradation |
 
-See [`docs/observability.md`](observability.md).
+See [`docs/observability.md`](docs/observability.md).
 
 ---
 
@@ -227,7 +227,7 @@ Each agent execution records evidence in `run-log.md`:
 | #3 | Claude Opus 4.5 | propose (fix) | fix per reflector | proposal.md | ✅ |
 | #4 | Kimi K2.6 | reflect | `@sdd-reflector` | — | ✅ PASS |
 
-See [`docs/runbooks/agent-traceability.md`](runbooks/agent-traceability.md).
+See [`docs/runbooks/agent-traceability.md`](docs/runbooks/agent-traceability.md).
 
 ---
 
@@ -262,7 +262,7 @@ flowchart LR
 ❌ FORBIDDEN: framework/src/ → imports → databricks/
 ```
 
-Framework runtime (`framework/src/`) is a standalone Python wheel — strictly separated from feature code. See [ADR-005](decisions/ADR-005-framework-separation.md).
+Framework runtime (`framework/src/`) is a standalone Python wheel — strictly separated from feature code. See [ADR-005](docs/decisions/ADR-005-framework-separation.md).
 
 ---
 

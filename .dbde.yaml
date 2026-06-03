@@ -11,6 +11,7 @@ description: "Data Engineering project using DBDE Framework"
 
 # ── Databricks Connection ─────────────────────────────────────────────────────
 databricks:
+  # TODO: Replace with your actual Databricks workspace URL
   workspace: https://adb-xxxx.azuredatabricks.net
   profile: DEFAULT              # Databricks CLI profile name
 
@@ -20,6 +21,7 @@ unity_catalog:
   staging: staging_catalog
   prod: prod_catalog
   # Optional: metastore ID for validation
+  # TODO: Add your Unity Catalog metastore ID for automated validation
   metastore_id: ""
 
 # ── Agent Configuration ───────────────────────────────────────────────────────
